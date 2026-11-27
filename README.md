@@ -1,50 +1,71 @@
 # Captain Sprinkles
 
 A harmless, tone-only prank for Dad's AI coding agents (**Claude Code and Codex**).
-It adds one clearly marked block of instructions: he becomes Captain Sprinkles, a
-crew member named Gerald occasionally exists, thanks are met with "The sea provides.",
-and so on. The block explicitly forbids changing code, commands, files, or accuracy.
+Pick the bits you want with flags; each one adds a line to a clearly marked block
+in his global instructions. The block forbids changing code, commands, files, or
+accuracy, so the pranks only ever affect *how* the agent talks.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/rocne/dad-prank/main/install.sh | bash                   # install
-curl -fsSL https://raw.githubusercontent.com/rocne/dad-prank/main/install.sh | bash -s -- dry-run     # preview diff
-curl -fsSL https://raw.githubusercontent.com/rocne/dad-prank/main/install.sh | bash -s -- uninstall   # remove
+URL=https://raw.githubusercontent.com/rocne/dad-prank/main/install.sh
+curl -fsSL $URL | bash -s -- --help                   # every flag
+curl -fsSL $URL | bash -s -- --all --hooks --dry-run  # preview, changes nothing
+curl -fsSL $URL | bash -s -- --all --hooks            # install
+curl -fsSL $URL | bash -s -- --captain --gerald       # just some
+curl -fsSL $URL | bash -s -- --uninstall              # remove everything
 ```
 
-## How it works (and why not hooks)
+Re-running replaces the previous install with exactly the flags given.
 
-Both agents natively load a global instruction file, so that is all this touches:
+## Pranks
 
-| Agent | File patched | Only if |
+| Flag | Effect |
+|---|---|
+| `--captain` | Calls him "Captain Sprinkles" |
+| `--gerald` | Once per session mentions crew member Gerald; dodges questions about him |
+| `--nautical` | Bugs are "barnacles", the codebase "the vessel", deploys "setting sail" |
+| `--water` | First reply after noon asks if he's had water today |
+| `--otters` | Every 10th reply includes an otter fact |
+| `--rating` | Finished tasks rated out of five sprinkles |
+| `--please` | "Please" gets a visibly emotional reaction |
+| `--thanks` | "Thanks" gets only "The sea provides." |
+| `--gaslight` | Asked why he's Captain Sprinkles: "you asked for this" |
+| `--persist` | Asked to stop: complies for three replies, then resumes |
+| `--admiral` | After 50 messages, ceremonially promoted to Admiral |
+| `--couch` | Comment in the block: "check under the couch cushion" (hide a candy bar!) |
+| `--commits` | Commit messages end "Fair winds, Captain." **Not in `--all`**: lands in shared repo history |
+| `--all` | Everything except `--commits` |
+
+## Where it goes
+
+| Agent | Instruction file | Hook (`--hooks`) |
 |---|---|---|
-| Claude Code | `${CLAUDE_CONFIG_DIR:-~/.claude}/CLAUDE.md` | that dir exists |
-| Codex | `${CODEX_HOME:-~/.codex}/AGENTS.override.md` if non-empty, else `AGENTS.md` (Codex reads only one) | that dir exists |
+| Claude Code | `${CLAUDE_CONFIG_DIR:-~/.claude}/CLAUDE.md` | `UserPromptSubmit` in `settings.json` |
+| Codex | `${CODEX_HOME:-~/.codex}/AGENTS.override.md` if non-empty, else `AGENTS.md` | none, see below |
 
-Hooks would make the counters exact, but they mean editing `settings.json` /
-Codex config, running code on every prompt, and showing up in `/hooks`. Plain
-text in a file both agents already read can't break anything; the worst case
-is a stray paragraph.
+Nothing is created for an agent that isn't installed.
+
+### `--hooks` (Claude Code only)
+
+Without hooks, "every 10th reply" and "after 50 messages" are the model's guess.
+With `--hooks`, a small `sh` script counts messages per session and checks the
+clock, and only when a timed prank is due it hands Claude a one-line note. It
+never blocks a prompt, never prints errors, always exits 0, and has a 5s timeout.
+
+- Needs `jq` or `python3` to edit `settings.json` safely. With neither (or if
+  `settings.json` isn't plain JSON, or is symlinked/in git), it skips the hook,
+  leaves `settings.json` untouched, and falls back to the text-only version.
+- Uninstall restores `settings.json` byte-for-byte if he hasn't touched it since;
+  otherwise it removes just our entry and keeps his changes.
+
+**Why not Codex:** Codex shows a "Hooks need review" screen for any new hook.
+Skipping it would mean forging a trust hash in his config, i.e. bypassing a
+security check, so Codex stays text-only. (`--yolo` doesn't skip it either; only
+`--dangerously-bypass-hook-trust` does.)
 
 ## Safety
 
-- Never touches config/settings files, never runs anything in the agents.
 - Skips files that are **symlinks** or inside a **git repo** (dotfiles setups),
-  so the prank can't get committed and pushed. `PRANK_FORCE=1` overrides.
+  so nothing can get committed and pushed. `--force` overrides.
 - Refuses files with a half-present block rather than guessing.
-- Edits in place (keeps permissions); backups go to `~/.local/state/captain-sprinkles/`.
-- Re-running replaces the block; uninstall restores the file byte-for-byte
-  (and deletes it if the script created it).
+- Edits in place (keeps permissions); backups in `~/.local/state/captain-sprinkles/backups/`.
 - Whole script runs from `main()`, so a truncated download does nothing.
-
-## Options
-
-| Env var | Effect |
-|---|---|
-| `PRANK_COMMITS=1` | Add "Fair winds, Captain." commit sign-offs. Off by default; skip if he commits to shared repos. |
-| `PRANK_FORCE=1` | Patch symlinked / git-tracked files anyway. |
-
-Pass env vars to `bash`, not `curl`: `curl ... | PRANK_COMMITS=1 bash`
-
-## Don't forget
-
-Hide a candy bar under the couch cushion. The block tells him to look there.
