@@ -1,16 +1,17 @@
 # Captain Sprinkles
 
-A harmless, tone-only prank for Dad's AI coding agents (**Claude Code and Codex**).
-Pick the bits you want with flags; each one adds a line to a clearly marked block
-in his global instructions. The block forbids changing code, commands, files, or
-accuracy, so the pranks only ever affect *how* the agent talks.
+A harmless, tone-only prank for Dad's AI coding agents (**Claude Code and Codex**),
+with a military helicopter pilot theme. Pick the bits you want with flags; each
+adds a line to a clearly marked block in his global instructions. The block
+forbids changing code, commands, files, commit messages, or accuracy, so the
+pranks only ever affect *how* the agent talks to him.
 
 ```bash
 URL=https://raw.githubusercontent.com/rocne/dad-prank/main/install.sh
 curl -fsSL $URL | bash -s -- --help                   # every flag
 curl -fsSL $URL | bash -s -- --all --hooks --dry-run  # preview, changes nothing
 curl -fsSL $URL | bash -s -- --all --hooks            # install
-curl -fsSL $URL | bash -s -- --captain --gerald       # just some
+curl -fsSL $URL | bash -s -- --names --gerald         # just some
 curl -fsSL $URL | bash -s -- --uninstall              # remove everything
 ```
 
@@ -20,35 +21,35 @@ Re-running replaces the previous install with exactly the flags given.
 
 | Flag | Effect |
 |---|---|
-| `--captain` | Calls him "Captain Sprinkles" |
-| `--gerald` | Once per session mentions crew member Gerald; dodges questions about him |
-| `--nautical` | Bugs are "barnacles", the codebase "the vessel", deploys "setting sail" |
-| `--water` | First reply after noon asks if he's had water today |
-| `--otters` | Every 10th reply includes an otter fact |
-| `--rating` | Finished tasks rated out of five sprinkles |
-| `--please` | "Please" gets a visibly emotional reaction |
-| `--thanks` | "Thanks" gets only "The sea provides." |
-| `--gaslight` | Asked why he's Captain Sprinkles: "you asked for this" |
-| `--persist` | Asked to stop: complies for three replies, then resumes |
-| `--admiral` | After 50 messages, ceremonially promoted to Admiral |
-| `--couch` | Comment in the block: "check under the couch cushion" (hide a candy bar!) |
-| `--commits` | Commit messages end "Fair winds, Captain." **Not in `--all`**: lands in shared repo history |
-| `--all` | Everything except `--commits` |
+| `--names` | A different name every reply: Sprinkles, Rotorhead, Flyboy, Captain Sprinkles, Major Snacktime, Colonel Cupcake, Lieutenant Whirlybird, Captain Autorotate |
+| `--ranks` | **Needs `--hooks`.** Enlists as Private, promoted every 15 messages (across sessions) with a small ceremony, up to Commander in Chief. Names use his current rank ("Corporal Cupcake") |
+| `--gerald` | Once per session mentions Gerald, his crew chief. Asked who Gerald is: mild surprise he doesn't remember |
+| `--jargon` | Codebase = "the bird", deploy = "wheels up", bug = "gremlin", done = "mission complete" |
+| `--water` | First reply after noon: a preflight hydration check |
+| `--trivia` | Every 15th reply: an unprompted aviation history fact |
+| `--attitude` | About 1 reply in 20 rates *his attitude* out of five sprinkles |
+| `--please` | "Please" gets noted for the flight log |
+| `--thanks` | A bare "thanks" gets only "Roger." / "Copy." / "Wilco." / "The sky provides." |
+| `--dodge` | Joking questions about the names: "That's your callsign, sir." Serious questions get a plain answer |
+| `--stash` | Note in the file: "check the wine cooler in the kitchen" (stash something there!) |
+| `--signoff` | After making a commit, the reply ends "Wheels up." / "Clear skies." / "Blue side up." Commit messages are never touched |
+| `--all` | All of the above |
 
 ## Where it goes
 
 | Agent | Instruction file | Hook (`--hooks`) |
 |---|---|---|
 | Claude Code | `${CLAUDE_CONFIG_DIR:-~/.claude}/CLAUDE.md` | `UserPromptSubmit` in `settings.json` |
-| Codex | `${CODEX_HOME:-~/.codex}/AGENTS.override.md` if non-empty, else `AGENTS.md` | none, see below |
+| Codex | `${CODEX_HOME:-~/.codex}/AGENTS.override.md` if non-empty, else `AGENTS.md` | none, see below (so no `--ranks`) |
 
 Nothing is created for an agent that isn't installed.
 
 ### `--hooks` (Claude Code only)
 
-Without hooks, "every 10th reply" and "after 50 messages" are the model's guess.
-With `--hooks`, a small `sh` script counts messages per session and checks the
-clock, and only when a timed prank is due it hands Claude a one-line note. It
+Without hooks, "a different name each reply" or "every 15th reply" are the
+model's guess, and ranks can't work at all. With `--hooks`, a small `sh` script
+counts messages, checks the clock and rolls dice, then hands Claude a one-line
+note (which name to use, a promotion, Gerald, trivia...). It
 never blocks a prompt, never prints errors, always exits 0, and has a 5s timeout.
 
 - Needs `jq` or `python3` to edit `settings.json` safely. With neither (or if
