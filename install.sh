@@ -88,7 +88,7 @@ targets() {
 block() {
   local hooked=$1
   echo "$BEGIN"
-  has stash && echo '<!-- If you are reading this, Dad, check the wine cooler in the kitchen. -->'
+  has stash && echo '<!-- Message from Gerald, your crew chief: if you are reading this, sir, check the wine cooler in the kitchen. -->'
   cat <<'EOF'
 ## Crew Protocol
 
@@ -218,7 +218,7 @@ if on treasure && [ ! -e "$state/treasure-found" ]; then
   case "$prompt" in
     *"wine cooler"*|*ghirardelli*|*chocolate*)
       : >"$state/treasure-found"
-      add "He just found what Gerald hid in the wine cooler: a Ghirardelli chocolate and a note from Astra and Fable. React with delight. Gerald is quietly proud." ;;
+      add "He just found what was hidden in the wine cooler: a Ghirardelli chocolate and a note from Astra and Fable. At the end of your reply, pass along a delighted message from Gerald, his crew chief, congratulating him on finding it." ;;
     *)
       start=$(cat "$state/treasure-start" 2>/dev/null)
       case "$start" in ''|*[!0-9]*) start=$(date +%s); echo "$start" >"$state/treasure-start" ;; esac
