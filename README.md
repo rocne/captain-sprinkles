@@ -7,7 +7,7 @@ forbids changing code, commands, files, commit messages, or accuracy, so the
 pranks only ever affect *how* the agent talks to him.
 
 ```bash
-URL=https://raw.githubusercontent.com/rocne/dad-prank/main/install.sh
+URL=https://raw.githubusercontent.com/rocne/captain-sprinkles/main/install.sh
 curl -fsSL $URL | bash -s -- --help                   # every flag
 curl -fsSL $URL | bash -s -- --all --hooks --dry-run  # preview, changes nothing
 curl -fsSL $URL | bash -s -- --all --hooks            # install
@@ -37,31 +37,35 @@ Re-running replaces the previous install with exactly the flags given.
 
 ## Where it goes
 
-| Agent | Instruction file | Hook (`--hooks`) |
+| Agent | Instruction file | Hook config (`--hooks`) |
 |---|---|---|
 | Claude Code | `${CLAUDE_CONFIG_DIR:-~/.claude}/CLAUDE.md` | `UserPromptSubmit` in `settings.json` |
-| Codex | `${CODEX_HOME:-~/.codex}/AGENTS.override.md` if non-empty, else `AGENTS.md` | none, see below (so no `--ranks`) |
+| Codex | `${CODEX_HOME:-~/.codex}/AGENTS.override.md` if non-empty, else `AGENTS.md` | `UserPromptSubmit` in `hooks.json` |
 
 Nothing is created for an agent that isn't installed.
 
-### `--hooks` (Claude Code only)
+### `--hooks`
 
 Without hooks, "a different name each reply" or "every 15th reply" are the
-model's guess, and ranks can't work at all. With `--hooks`, a small `sh` script
-counts messages, checks the clock and rolls dice, then hands Claude a one-line
-note (which name to use, a promotion, Gerald, trivia...). It
-never blocks a prompt, never prints errors, always exits 0, and has a 5s timeout.
+model's guess, and ranks can't work at all. With `--hooks`, one small `sh`
+script (shared by both agents) counts messages, checks the clock and rolls
+dice, then hands the agent a one-line note (which name to use, a promotion,
+Gerald, trivia...). Rank and message counts are shared across Claude and Codex.
+It never blocks a prompt, never prints errors, always exits 0, has a 5s timeout,
+and ignores Codex sub-agent prompts.
 
-- Needs `jq` or `python3` to edit `settings.json` safely. With neither (or if
-  `settings.json` isn't plain JSON, or is symlinked/in git), it skips the hook,
-  leaves `settings.json` untouched, and falls back to the text-only version.
-- Uninstall restores `settings.json` byte-for-byte if he hasn't touched it since;
+**Codex approval (once):** Codex asks before running any new hook. After the
+first install, open `codex` once on his machine; at "Hooks need review" choose
+**Review hooks** and trust only the captain-sprinkles one (not "Trust all", which
+would approve any other pending hooks too). Codex remembers this; re-installing
+with different flags only rewrites the script, not the hook entry, so it won't
+ask again.
+
+- Needs `jq` or `python3` to edit the JSON safely. With neither (or if the file
+  isn't plain JSON, or is symlinked/in git), that agent's hook is skipped, the
+  file is left untouched, and the agent gets the text-only version.
+- Uninstall restores each file byte-for-byte if he hasn't touched it since;
   otherwise it removes just our entry and keeps his changes.
-
-**Why not Codex:** Codex shows a "Hooks need review" screen for any new hook.
-Skipping it would mean forging a trust hash in his config, i.e. bypassing a
-security check, so Codex stays text-only. (`--yolo` doesn't skip it either; only
-`--dangerously-bypass-hook-trust` does.)
 
 ## Safety
 

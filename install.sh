@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Captain Sprinkles: a tone-only prank for Claude Code and Codex.
 #
-#   curl -fsSL https://raw.githubusercontent.com/rocne/dad-prank/main/install.sh | bash -s -- --all
-#   curl -fsSL https://raw.githubusercontent.com/rocne/dad-prank/main/install.sh | bash -s -- --names --gerald --hooks
-#   curl -fsSL https://raw.githubusercontent.com/rocne/dad-prank/main/install.sh | bash -s -- --uninstall
+#   curl -fsSL https://raw.githubusercontent.com/rocne/captain-sprinkles/main/install.sh | bash -s -- --all
+#   curl -fsSL https://raw.githubusercontent.com/rocne/captain-sprinkles/main/install.sh | bash -s -- --names --gerald --hooks
+#   curl -fsSL https://raw.githubusercontent.com/rocne/captain-sprinkles/main/install.sh | bash -s -- --uninstall
 #
 # Run with --help for every flag. Everything runs inside main() so a
 # half-downloaded script does nothing.
@@ -15,7 +15,6 @@ STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/captain-sprinkles"
 DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/captain-sprinkles"
 HOOK="$DATA_DIR/hook.sh"
 HOOK_CMD="sh '$HOOK' 2>/dev/null || true"
-SETTINGS_RECORD="$STATE_DIR/settings.record"
 
 ALL="names ranks gerald jargon water trivia attitude please thanks dodge stash signoff"
 # Pranks that need counting, a clock, or dice. --hooks makes these exact in
@@ -23,7 +22,7 @@ ALL="names ranks gerald jargon water trivia attitude please thanks dodge stash s
 TIMED="names ranks gerald water trivia attitude"
 
 FEATURES=" "
-HOOKS=0 FORCE=0 DRY_RUN=0 PATCHED=0
+HOOKS=0 FORCE=0 DRY_RUN=0 PATCHED=0 CODEX_REVIEW=0
 
 usage() {
   cat <<'EOF'
@@ -51,9 +50,10 @@ Pranks (pick any, or --all):
   --all       all of the above
 
 Options:
-  --hooks      Claude Code only: a tiny hook makes names, ranks, Gerald, water,
-               trivia and attitude exact (real counts, clock, dice) instead of
-               the model guessing
+  --hooks      a tiny hook makes names, ranks, Gerald, water, trivia and attitude
+               exact (real counts, clock, dice) instead of the model guessing.
+               Codex asks once to approve it: open codex after installing and
+               trust the captain-sprinkles hook
   --dry-run    show what would change, change nothing
   --force      also patch files that are symlinks or inside a git repo
   --uninstall  remove everything this script added
@@ -138,7 +138,7 @@ hook_script() {
   local feats=$1
   cat <<'EOF' | sed "s|@FEATURES@|$feats|"
 #!/bin/sh
-# Captain Sprinkles crew log (installed by github.com/rocne/dad-prank).
+# Captain Sprinkles crew log (installed by github.com/rocne/captain-sprinkles).
 exec 2>/dev/null
 FEATURES=" @FEATURES@ "
 on() { case "$FEATURES" in *" $1 "*) return 0 ;; esac; return 1; }
@@ -150,7 +150,10 @@ count() { # increment and print the number stored in $1
   c=$((c + 1)); echo "$c" >"$1"; echo "$c"
 }
 
-sid=$(tr -d '\n' | sed -n 's/.*"session_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | tr -cd 'A-Za-z0-9_-')
+input=$(tr -d '\n')
+# Codex also fires this for its own sub-agents; only count Dad's messages.
+case "$input" in *'"agent_id":"'*|*'"agent_id": "'*) exit 0 ;; esac
+sid=$(printf '%s' "$input" | sed -n 's/.*"session_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | tr -cd 'A-Za-z0-9_-')
 [ -n "$sid" ] || sid=unknown
 n=$(count "$state/sessions/$sid")
 notes=""
@@ -202,7 +205,7 @@ exit 0
 EOF
 }
 
-# --- JSON editing of Claude's settings.json --------------------------------
+# --- JSON editing of hook config (same shape for both agents) --------------------------------
 
 json_tool() {
   if command -v jq >/dev/null 2>&1; then echo jq; return 0; fi
@@ -314,19 +317,23 @@ settings_json() {
 
 # --- Claude Code hook -------------------------------------------------------
 
+# Where each agent keeps hook config: Claude in settings.json, Codex in hooks.json.
+hook_file() { if [ "$1" = claude ]; then echo "$2/settings.json"; else echo "$2/hooks.json"; fi; }
+
 remove_hook() {
-  local settings=$1/settings.json rec_sum rec_backup rec_path new
-  if [ -f "$SETTINGS_RECORD" ]; then
-    IFS=$'\t' read -r rec_sum rec_backup rec_path <"$SETTINGS_RECORD"
+  local agent=$1 settings rec rec_sum rec_backup rec_path new
+  settings=$(hook_file "$1" "$2"); rec="$STATE_DIR/hook.$agent.record"
+  if [ -f "$rec" ]; then
+    IFS=$'\t' read -r rec_sum rec_backup rec_path <"$rec"
     # Untouched since we installed: put the original back byte-for-byte.
     if [ "$rec_path" = "$settings" ] && [ -f "$settings" ] && [ "$(checksum "$settings")" = "$rec_sum" ]; then
       if [ "$rec_backup" = NONE ]; then rm -f "$settings"; else cat "$rec_backup" >"$settings"; fi
-      rm -f "$SETTINGS_RECORD" "$HOOK"
+      rm -f "$rec"
       say "removed hook from $settings"
       return 0
     fi
   fi
-  # He edited settings since: surgically remove just our entry.
+  # Edited since: surgically remove just our entry.
   if [ -f "$settings" ] && grep -q captain-sprinkles "$settings"; then
     if check "$settings" && new=$(settings_json "$settings" | json_edit remove); then
       printf '%s\n' "$new" | write "$settings"
@@ -335,31 +342,34 @@ remove_hook() {
       say "could not edit $settings; remove the captain-sprinkles hook from it by hand"
     fi
   fi
-  rm -f "$SETTINGS_RECORD" "$HOOK"
+  rm -f "$rec"
 }
 
 # Returns 0 if the hook is (or in dry-run, would be) installed.
 install_hook() {
-  local dir=$1 settings=$1/settings.json feats="" t new b
+  local agent=$1 dir=$2 settings feats="" t new b
+  settings=$(hook_file "$agent" "$dir")
   for t in $TIMED; do has "$t" && feats="$feats $t"; done
   [ -n "$feats" ] || { say "--hooks: none of $TIMED selected, nothing for a hook to do"; return 1; }
-  json_tool >/dev/null || { say "--hooks: needs jq or python3; using text-only"; return 1; }
-  check "$settings" || { say "--hooks: using text-only"; return 1; }
+  json_tool >/dev/null || { say "--hooks: needs jq or python3; $agent gets text-only"; return 1; }
+  check "$settings" || { say "--hooks: $agent gets text-only"; return 1; }
   new=$(settings_json "$settings" | json_edit add) ||
-    { say "--hooks: could not parse $settings; left it alone, using text-only"; return 1; }
+    { say "--hooks: could not parse $settings; left it alone, $agent gets text-only"; return 1; }
   if [ "$DRY_RUN" = 1 ]; then
     say "== would write $settings and $HOOK =="
     diff -u <(settings_json "$settings") <(printf '%s\n' "$new") || true
     return 0
   fi
-  remove_hook "$dir" 2>/dev/null
+  remove_hook "$agent" "$dir" 2>/dev/null
   new=$(settings_json "$settings" | json_edit add) || return 1
   mkdir -p "$DATA_DIR" "$STATE_DIR"
-  hook_script "${feats# }" >"$HOOK"   # hook first, so settings never point at nothing
+  hook_script "${feats# }" >"$HOOK"   # hook first, so config never points at nothing
   b=$(backup "$settings")
   printf '%s\n' "$new" | write "$settings"
-  printf '%s\t%s\t%s\n' "$(checksum "$settings")" "$b" "$settings" >"$SETTINGS_RECORD"
+  printf '%s\t%s\t%s\n' "$(checksum "$settings")" "$b" "$settings" >"$STATE_DIR/hook.$agent.record"
   say "⚓ hook in $settings"
+  [ "$agent" = codex ] && CODEX_REVIEW=1
+  return 0
 }
 
 # --- Install / uninstall ----------------------------------------------------
@@ -367,10 +377,8 @@ install_hook() {
 install_one() {
   local agent=$1 dir=$2 f=$3 hooked=0 new
   check "$f" || return 0
-  if [ "$agent" = claude ]; then
-    if [ "$HOOKS" = 1 ]; then install_hook "$dir" && hooked=1
-    elif [ "$DRY_RUN" != 1 ]; then remove_hook "$dir"; fi
-  fi
+  if [ "$HOOKS" = 1 ]; then install_hook "$agent" "$dir" && hooked=1
+  elif [ "$DRY_RUN" != 1 ]; then remove_hook "$agent" "$dir"; fi
   new=$( if [ -f "$f" ] && [ -n "$(strip_block "$f")" ]; then strip_block "$f"; echo; fi; block "$hooked" )
   if [ "$DRY_RUN" = 1 ]; then
     say "== would write $f =="
@@ -385,7 +393,7 @@ install_one() {
 
 uninstall_one() {
   local agent=$1 dir=$2 f=$3
-  [ "$agent" = claude ] && remove_hook "$dir"
+  remove_hook "$agent" "$dir"
   [ -f "$f" ] && grep -qxF "$BEGIN" "$f" || return 0
   check "$f" || return 0
   strip_block "$f" | write "$f"
@@ -421,7 +429,15 @@ main() {
   done < <(targets)
   if [ "$found" = 0 ]; then say "No ~/.claude or ~/.codex found. Nothing to do."
   elif [ "$mode" = uninstall ]; then rm -rf "$STATE_DIR/sessions" "$STATE_DIR"/water-* "$DATA_DIR"
-  elif [ "$PATCHED" -gt 0 ]; then say "Wheels up. (backups: $BACKUP_DIR)"; has stash && say "Don't forget to stash something in the wine cooler."
+  elif [ "$DRY_RUN" != 1 ] && [ "$HOOKS" != 1 ]; then rm -rf "$DATA_DIR"
+  fi
+  if [ "$CODEX_REVIEW" = 1 ]; then
+    say ""
+    say "Codex, first install only: open \`codex\` once. At \"Hooks need review\", pick"
+    say "\"Review hooks\" and trust only the captain-sprinkles one (not \"Trust all\")."
+    say "Codex will not ask again unless the hook entry changes."
+  fi
+  if [ "$mode" = install ] && [ "$PATCHED" -gt 0 ]; then say "Wheels up. (backups: $BACKUP_DIR)"; has stash && say "Don't forget to stash something in the wine cooler."
   fi
   return 0
 }
