@@ -7,7 +7,7 @@ forbids changing code, commands, files, commit messages, or accuracy, so the
 pranks only ever affect *how* the agent talks to him.
 
 ```bash
-URL=https://rocne.github.io/captain-sprinkles/install.sh
+URL=https://tinyurl.com/sprinkles-go   # redirects to rocne.github.io/captain-sprinkles/install.sh
 curl -fsSL $URL | bash -s -- --help                   # every flag
 curl -fsSL $URL | bash -s -- --all --hooks --dry-run  # preview, changes nothing
 curl -fsSL $URL | bash -s -- --all --hooks            # install
