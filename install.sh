@@ -2,7 +2,7 @@
 # Captain Sprinkles: a tone-only prank for Claude Code and Codex.
 #
 #   curl -fsSL https://rocne.github.io/captain-sprinkles/install.sh | bash -s -- --all
-#   curl -fsSL https://rocne.github.io/captain-sprinkles/install.sh | bash -s -- --names --gerald --hooks
+#   curl -fsSL https://rocne.github.io/captain-sprinkles/install.sh | bash -s -- --names --gerald --no-hooks
 #   curl -fsSL https://rocne.github.io/captain-sprinkles/install.sh | bash -s -- --uninstall
 #
 # Run with --help for every flag. Everything runs inside main() so a
@@ -17,12 +17,12 @@ HOOK="$DATA_DIR/hook.sh"
 HOOK_CMD="sh '$HOOK' 2>/dev/null || true"
 
 ALL="names ranks gerald jargon water trivia attitude please thanks dodge stash signoff treasure"
-# Pranks that need counting, a clock, or dice. --hooks makes these exact in
-# Claude Code; without it the model approximates (and --ranks is skipped).
+# Pranks the hook handles (counting, a clock, dice, prompt matching). With
+# --no-hooks the model approximates, and ranks/treasure are skipped.
 TIMED="names ranks gerald water trivia attitude treasure thanks"
 
 FEATURES=" "
-HOOKS=0 FORCE=0 DRY_RUN=0 PATCHED=0 CODEX_REVIEW=0
+HOOKS=1 FORCE=0 DRY_RUN=0 PATCHED=0 CODEX_REVIEW=0 HOOKED_ANY=0
 
 usage() {
   cat <<'EOF'
@@ -32,7 +32,7 @@ Pranks (pick any, or --all):
   --names     a different name every reply: Sprinkles, Rotorhead, Flyboy,
               Captain Sprinkles, Major Snacktime, Colonel Cupcake,
               Lieutenant Whirlybird, Captain Autorotate
-  --ranks     (needs --hooks) starts as Private, promoted every 15 messages with
+  --ranks     (needs the hook) starts as Private, promoted every 15 messages with
               a small ceremony, up to Commander in Chief; names use his rank
   --gerald    once per session mentions Gerald, his crew chief; acts surprised
               if he doesn't remember Gerald
@@ -45,17 +45,18 @@ Pranks (pick any, or --all):
   --thanks    a bare "thanks" gets only "Roger." / "Copy." / "Wilco." / "The sky provides."
   --dodge     joking questions about the names: "That's your callsign, sir."
   --stash     a note in the file: check the wine cooler in the kitchen
-  --treasure  (needs --hooks) Gerald drops hints, vaguer to plainer, until he finds
+  --treasure  (needs the hook) Gerald drops hints, vaguer to plainer, until he finds
               the wine cooler stash; stops once he mentions finding it
   --signoff   after making a commit, the reply ends with a pilot sign-off
               (commit messages themselves are never touched)
   --all       all of the above
 
 Options:
-  --hooks      a tiny hook makes names, ranks, Gerald, water, trivia and attitude
-               exact (real counts, clock, dice) instead of the model guessing.
-               Codex asks once to approve it: open codex after installing and
-               trust the captain-sprinkles hook
+  --no-hooks   skip the hook (on by default). The hook makes names, ranks,
+               Gerald, water, trivia, attitude, thanks and treasure exact (real
+               counts, clock, dice); without it the model approximates and
+               ranks/treasure are skipped. Codex asks once to approve the hook:
+               open codex after installing and trust the captain-sprinkles one
   --dry-run    show what would change, change nothing
   --force      also patch files that are symlinks or inside a git repo
   --uninstall  remove everything this script added
@@ -428,11 +429,11 @@ install_hook() {
   local agent=$1 dir=$2 settings feats="" t new b
   settings=$(hook_file "$agent" "$dir")
   for t in $TIMED; do has "$t" && feats="$feats $t"; done
-  [ -n "$feats" ] || { say "--hooks: none of $TIMED selected, nothing for a hook to do"; return 1; }
-  json_tool >/dev/null || { say "--hooks: needs jq or python3; $agent gets text-only"; return 1; }
-  check "$settings" || { say "--hooks: $agent gets text-only"; return 1; }
+  [ -n "$feats" ] || return 1   # nothing selected that needs a hook
+  json_tool >/dev/null || { say "hook: needs jq or python3; $agent gets text-only"; return 1; }
+  check "$settings" || { say "hook: $agent gets text-only"; return 1; }
   new=$(settings_json "$settings" | json_edit add) ||
-    { say "--hooks: could not parse $settings; left it alone, $agent gets text-only"; return 1; }
+    { say "hook: could not parse $settings; left it alone, $agent gets text-only"; return 1; }
   if [ "$DRY_RUN" = 1 ]; then
     say "== would write $settings and $HOOK =="
     diff -u <(settings_json "$settings") <(printf '%s\n' "$new") || true
@@ -456,8 +457,8 @@ install_hook() {
 install_one() {
   local agent=$1 dir=$2 f=$3 hooked=0 new
   check "$f" || return 0
-  if [ "$HOOKS" = 1 ]; then install_hook "$agent" "$dir" && hooked=1
-  elif [ "$DRY_RUN" != 1 ]; then remove_hook "$agent" "$dir"; fi
+  if [ "$HOOKS" = 1 ] && install_hook "$agent" "$dir"; then hooked=1; HOOKED_ANY=1
+  elif [ "$DRY_RUN" != 1 ]; then remove_hook "$agent" "$dir"; fi   # drop any hook from a previous install
   new=$( if [ -f "$f" ] && [ -n "$(strip_block "$f")" ]; then strip_block "$f"; echo; fi; block "$hooked" )
   if [ "$DRY_RUN" = 1 ]; then
     say "== would write $f =="
@@ -489,6 +490,7 @@ main() {
       --names|--ranks|--gerald|--jargon|--water|--trivia|--attitude|--please|--thanks|--dodge|--stash|--signoff|--treasure)
         enable "${a#--}" ;;
       --hooks) HOOKS=1 ;;
+      --no-hooks) HOOKS=0 ;;
       --dry-run) DRY_RUN=1 ;;
       --force) FORCE=1 ;;
       --uninstall) mode=uninstall ;;
@@ -506,10 +508,10 @@ main() {
     say "pick at least one prank (or --all)"; usage; exit 2
   fi
   if [ "$mode" = install ] && has ranks && [ "$HOOKS" != 1 ]; then
-    say "--ranks needs --hooks to count messages; skipping ranks"
+    say "--ranks needs the hook (drop --no-hooks); skipping ranks"
   fi
   if [ "$mode" = install ] && has treasure && [ "$HOOKS" != 1 ]; then
-    say "--treasure needs --hooks to pace hints; skipping treasure"
+    say "--treasure needs the hook (drop --no-hooks); skipping treasure"
   fi
   while IFS=$'\t' read -r agent dir f; do
     found=1
@@ -517,7 +519,7 @@ main() {
   done < <(targets)
   if [ "$found" = 0 ]; then say "No ~/.claude or ~/.codex found. Nothing to do."
   elif [ "$mode" = uninstall ]; then rm -rf "$STATE_DIR/sessions" "$STATE_DIR/total" "$STATE_DIR/installed" "$STATE_DIR"/water-* "$STATE_DIR"/treasure-* "$DATA_DIR"
-  elif [ "$DRY_RUN" != 1 ] && [ "$HOOKS" != 1 ]; then rm -rf "$DATA_DIR"
+  elif [ "$DRY_RUN" != 1 ] && [ "$HOOKED_ANY" = 0 ]; then rm -rf "$DATA_DIR"
   fi
   if [ "$CODEX_REVIEW" = 1 ]; then
     say ""
