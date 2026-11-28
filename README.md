@@ -16,11 +16,10 @@ curl -fsSL $URL | bash -s -- --uninstall              # remove everything
 curl -fsSL $URL | bash -s -- --reset                  # wipe counts/rank/hunt after your own test messages
 ```
 
-**Install tips:** install while he has no Claude Code or Codex sessions open (the
-instructions file is only read when a session starts). Your own test messages
-count: they enlist him, and start and advance the treasure hunt, so run `--reset` after testing.
-
-Re-running replaces the previous install with exactly the flags given.
+**Install tips:** sessions he already has open stay untouched (they never loaded
+the instructions); the prank starts with his next new session. Your own test
+messages would count (they enlist him and start the treasure hunt), so if you
+send any, run `--reset` after.
 
 ## Pranks
 

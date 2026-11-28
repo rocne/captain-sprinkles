@@ -163,6 +163,17 @@ input=$(tr -d '\n')
 case "$input" in *'"agent_id":"'*|*'"agent_id": "'*) exit 0 ;; esac
 sid=$(printf '%s' "$input" | sed -n 's/.*"session_id"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | tr -cd 'A-Za-z0-9_-')
 [ -n "$sid" ] || sid=unknown
+# Sessions already open at install time never loaded the instructions, so stay
+# silent there. Transcripts start with an ISO UTC timestamp, which sorts as text.
+if [ ! -e "$state/sessions/$sid" ]; then
+  tp=$(printf '%s' "$input" | sed -n 's/.*"transcript_path"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p')
+  born=$( [ -f "$tp" ] && grep -o '"timestamp"[[:space:]]*:[[:space:]]*"[^"]*"' "$tp" | head -1 | sed 's/.*"\([^"]*\)"$/\1/')
+  installed=$(cat "$state/installed" 2>/dev/null)
+  if [ -n "$born" ] && [ -n "$installed" ] && [ "$(printf '%s\n%s\n' "$born" "$installed" | sort | head -1)" = "$born" ] && [ "$born" != "$installed" ]; then
+    : >"$state/sessions/$sid.old"
+  fi
+fi
+[ -e "$state/sessions/$sid.old" ] && exit 0
 n=$(count "$state/sessions/$sid")
 notes=""
 add() { notes="$notes $1"; }
@@ -424,6 +435,7 @@ install_hook() {
   remove_hook "$agent" "$dir" 2>/dev/null
   new=$(settings_json "$settings" | json_edit add) || return 1
   mkdir -p "$DATA_DIR" "$STATE_DIR"
+  [ -s "$STATE_DIR/installed" ] || date -u +%Y-%m-%dT%H:%M:%S >"$STATE_DIR/installed"
   hook_script "${feats# }" >"$HOOK"   # hook first, so config never points at nothing
   b=$(backup "$settings")
   printf '%s\n' "$new" | write "$settings"
@@ -498,7 +510,7 @@ main() {
     if [ "$mode" = install ]; then install_one "$agent" "$dir" "$f"; else uninstall_one "$agent" "$dir" "$f"; fi
   done < <(targets)
   if [ "$found" = 0 ]; then say "No ~/.claude or ~/.codex found. Nothing to do."
-  elif [ "$mode" = uninstall ]; then rm -rf "$STATE_DIR/sessions" "$STATE_DIR/total" "$STATE_DIR"/water-* "$STATE_DIR"/treasure-* "$DATA_DIR"
+  elif [ "$mode" = uninstall ]; then rm -rf "$STATE_DIR/sessions" "$STATE_DIR/total" "$STATE_DIR/installed" "$STATE_DIR"/water-* "$STATE_DIR"/treasure-* "$DATA_DIR"
   elif [ "$DRY_RUN" != 1 ] && [ "$HOOKS" != 1 ]; then rm -rf "$DATA_DIR"
   fi
   if [ "$CODEX_REVIEW" = 1 ]; then
