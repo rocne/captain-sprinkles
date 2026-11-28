@@ -13,7 +13,12 @@ curl -fsSL $URL | bash -s -- --all --hooks --dry-run  # preview, changes nothing
 curl -fsSL $URL | bash -s -- --all --hooks            # install
 curl -fsSL $URL | bash -s -- --names --gerald         # just some
 curl -fsSL $URL | bash -s -- --uninstall              # remove everything
+curl -fsSL $URL | bash -s -- --reset                  # wipe counts/rank/hunt after your own test messages
 ```
+
+**Install tips:** install while he has no Claude Code or Codex sessions open (the
+instructions file is only read when a session starts). Your own test messages
+count: they enlist him, and start and advance the treasure hunt, so run `--reset` after testing.
 
 Re-running replaces the previous install with exactly the flags given.
 
@@ -29,7 +34,7 @@ Re-running replaces the previous install with exactly the flags given.
 | `--trivia` | Every 15th reply: an unprompted aviation history fact |
 | `--attitude` | About 1 reply in 20 rates *his attitude* out of five sprinkles |
 | `--please` | "Please" gets noted for the flight log |
-| `--thanks` | A bare "thanks" gets only "Roger." / "Copy." / "Wilco." / "The sky provides." |
+| `--thanks` | A bare "thanks" gets only "Roger." / "Copy." / "Wilco." / "The sky provides." (with `--hooks` the hook spots a thanks-only message, so this is reliable) |
 | `--dodge` | Joking questions about the names: "That's your callsign, sir." Serious questions get a plain answer |
 | `--stash` | Note in the file: "check the wine cooler in the kitchen" (stash something there!) |
 | `--treasure` | **Needs `--hooks`.** Gerald drops hints, vaguer to plainer, subtle at first, then clearly a **real object** from hint 2 on: something left for him → something real, somewhere cold → at the rental, kitchen, not the fridge → with the wine → "go to the kitchen and open the wine cooler". Next hint every few hours (by ~14h he's told outright) or every 8 messages, whichever is first; the last one repeats until he finds it. Mentioning the wine cooler, Ghirardelli or chocolate ends the hunt with a celebration |
