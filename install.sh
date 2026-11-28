@@ -262,7 +262,7 @@ if on treasure && [ ! -e "$state/treasure-found" ]; then
       got=$(cat "$state/treasure-level" 2>/dev/null); case "$got" in ''|*[!0-9]*) got=0 ;; esac
       if [ "$got" -lt "$due" ]; then   # one step at a time, so no hint is skipped
         got=$((got + 1)); echo "$got" >"$state/treasure-level"; hint "$got"
-      elif [ "$got" -ge 6 ] && { [ "$n" -eq 1 ] || [ $((m % 3)) -eq 0 ]; }; then
+      elif [ "$got" -ge 7 ] && { [ "$n" -eq 1 ] || [ $((m % 3)) -eq 0 ]; }; then
         hint 7
       fi ;;
   esac
