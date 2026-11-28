@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Captain Sprinkles: a tone-only prank for Claude Code and Codex.
 #
-#   curl -fsSL https://raw.githubusercontent.com/rocne/captain-sprinkles/main/install.sh | bash -s -- --all
-#   curl -fsSL https://raw.githubusercontent.com/rocne/captain-sprinkles/main/install.sh | bash -s -- --names --gerald --hooks
-#   curl -fsSL https://raw.githubusercontent.com/rocne/captain-sprinkles/main/install.sh | bash -s -- --uninstall
+#   curl -fsSL https://rocne.github.io/captain-sprinkles/install.sh | bash -s -- --all
+#   curl -fsSL https://rocne.github.io/captain-sprinkles/install.sh | bash -s -- --names --gerald --hooks
+#   curl -fsSL https://rocne.github.io/captain-sprinkles/install.sh | bash -s -- --uninstall
 #
 # Run with --help for every flag. Everything runs inside main() so a
 # half-downloaded script does nothing.
