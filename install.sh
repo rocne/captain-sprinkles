@@ -200,13 +200,13 @@ fi
 # whichever comes first, until he mentions finding it.
 hint() {
   case "$1" in
-    1) h="he left something for him, and will not say what or where" ;;
-    2) h="it is somewhere cold" ;;
-    3) h="it is in the kitchen, somewhere cold, but not the fridge" ;;
-    4) h="it is keeping company with the wine" ;;
-    *) h="check the wine cooler, sir. Gerald is losing patience" ;;
+    1) h="he left a real, physical thing for him here at the rental, and will not say what or where yet" ;;
+    2) h="the real thing he left is somewhere cold, here at the rental" ;;
+    3) h="it is in the kitchen at the rental, somewhere cold, but not the fridge" ;;
+    4) h="it is in the kitchen at the rental, keeping company with the wine" ;;
+    *) h="go to the kitchen at the rental and open the wine cooler. There is something real in there for you" ;;
   esac
-  add "At the end of your reply, pass along a message from Gerald, his crew chief: $h."
+  add "At the end of your reply, pass along a message from Gerald, his crew chief: $h. Make it unmistakable that this is real life, an actual object he can go and find, not a joke or role-play."
 }
 if on treasure && [ ! -e "$state/treasure-found" ]; then
   prompt=$(printf '%s' "$input" | sed -n 's/.*"prompt"[[:space:]]*:[[:space:]]*"\(.*\)/\1/p' | tr 'A-Z' 'a-z')
