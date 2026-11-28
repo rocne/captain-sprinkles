@@ -32,6 +32,7 @@ Re-running replaces the previous install with exactly the flags given.
 | `--thanks` | A bare "thanks" gets only "Roger." / "Copy." / "Wilco." / "The sky provides." |
 | `--dodge` | Joking questions about the names: "That's your callsign, sir." Serious questions get a plain answer |
 | `--stash` | Note in the file: "check the wine cooler in the kitchen" (stash something there!) |
+| `--treasure` | **Needs `--hooks`.** Gerald drops hints, vaguer to plainer: something left for him → somewhere cold → kitchen, not the fridge → with the wine → "check the wine cooler, sir". Next hint every few hours (by ~14h he's told outright) or every 8 messages, whichever is first; the last one repeats until he finds it. Mentioning the wine cooler, Ghirardelli or chocolate ends the hunt with a celebration |
 | `--signoff` | After making a commit, the reply ends "Wheels up." / "Clear skies." / "Blue side up." Commit messages are never touched |
 | `--all` | All of the above |
 

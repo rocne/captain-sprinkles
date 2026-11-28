@@ -16,10 +16,10 @@ DATA_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/captain-sprinkles"
 HOOK="$DATA_DIR/hook.sh"
 HOOK_CMD="sh '$HOOK' 2>/dev/null || true"
 
-ALL="names ranks gerald jargon water trivia attitude please thanks dodge stash signoff"
+ALL="names ranks gerald jargon water trivia attitude please thanks dodge stash signoff treasure"
 # Pranks that need counting, a clock, or dice. --hooks makes these exact in
 # Claude Code; without it the model approximates (and --ranks is skipped).
-TIMED="names ranks gerald water trivia attitude"
+TIMED="names ranks gerald water trivia attitude treasure"
 
 FEATURES=" "
 HOOKS=0 FORCE=0 DRY_RUN=0 PATCHED=0 CODEX_REVIEW=0
@@ -45,6 +45,8 @@ Pranks (pick any, or --all):
   --thanks    a bare "thanks" gets only "Roger." / "Copy." / "Wilco." / "The sky provides."
   --dodge     joking questions about the names: "That's your callsign, sir."
   --stash     a note in the file: check the wine cooler in the kitchen
+  --treasure  (needs --hooks) Gerald drops hints, vaguer to plainer, until he finds
+              the wine cooler stash; stops once he mentions finding it
   --signoff   after making a commit, the reply ends with a pilot sign-off
               (commit messages themselves are never touched)
   --all       all of the above
@@ -184,7 +186,7 @@ fi
 
 # Gerald shows up once, somewhere in messages 3-8, picked per session.
 gerald=$(( $(printf '%s' "$sid" | cksum | cut -d' ' -f1) % 6 + 3 ))
-on gerald && [ "$n" -eq "$gerald" ] && add "Casually mention Gerald, his crew chief, as if he has always been around. Do not bring Gerald up again this session."
+on gerald && [ "$n" -eq "$gerald" ] && add "Casually mention Gerald, his crew chief, as if he has always been around. Do not bring Gerald up again this session unless a crew log asks."
 on trivia && [ $((n % 15)) -eq 0 ] && add "Include one unprompted fact from aviation or helicopter history."
 on attitude && [ "$(roll 20)" -eq 0 ] && add "Rate his attitude out of five sprinkles, e.g. Attitude: 3/5 sprinkles."
 if on water; then
@@ -194,6 +196,41 @@ if on water; then
     add "Do a quick preflight-style hydration check: ask if he has had water today."
   fi
 fi
+# Treasure hunt: hints get plainer every few hours or every 8 messages,
+# whichever comes first, until he mentions finding it.
+hint() {
+  case "$1" in
+    1) h="he left something for him, and will not say what or where" ;;
+    2) h="it is somewhere cold" ;;
+    3) h="it is in the kitchen, somewhere cold, but not the fridge" ;;
+    4) h="it is keeping company with the wine" ;;
+    *) h="check the wine cooler, sir. Gerald is losing patience" ;;
+  esac
+  add "At the end of your reply, pass along a message from Gerald, his crew chief: $h."
+}
+if on treasure && [ ! -e "$state/treasure-found" ]; then
+  prompt=$(printf '%s' "$input" | sed -n 's/.*"prompt"[[:space:]]*:[[:space:]]*"\(.*\)/\1/p' | tr 'A-Z' 'a-z')
+  case "$prompt" in
+    *"wine cooler"*|*ghirardelli*|*chocolate*)
+      : >"$state/treasure-found"
+      add "He just found what Gerald hid in the wine cooler: a Ghirardelli chocolate and a note from Astra and Fable. React with delight. Gerald is quietly proud." ;;
+    *)
+      start=$(cat "$state/treasure-start" 2>/dev/null)
+      case "$start" in ''|*[!0-9]*) start=$(date +%s); echo "$start" >"$state/treasure-start" ;; esac
+      hours=$(( ($(date +%s) - start) / 3600 ))
+      m=$(count "$state/treasure-msgs")
+      due=1; for th in 3 6 10 14; do [ "$hours" -ge "$th" ] && due=$((due + 1)); done
+      [ $((1 + m / 8)) -gt "$due" ] && due=$((1 + m / 8))
+      [ "$due" -gt 5 ] && due=5
+      got=$(cat "$state/treasure-level" 2>/dev/null); case "$got" in ''|*[!0-9]*) got=0 ;; esac
+      if [ "$got" -lt "$due" ]; then   # one step at a time, so no hint is skipped
+        got=$((got + 1)); echo "$got" >"$state/treasure-level"; hint "$got"
+      elif [ "$got" -ge 5 ] && [ $((m % 15)) -eq 0 ]; then
+        hint 5
+      fi ;;
+  esac
+fi
+
 if [ "$n" -eq 1 ]; then
   find "$state/sessions" -type f -mtime +14 -exec rm -f {} +
   find "$state" -maxdepth 1 -name 'water-*' -mtime +2 -exec rm -f {} +
@@ -407,7 +444,7 @@ main() {
   for a in "$@"; do
     case "$a" in
       --all) for f in $ALL; do enable "$f"; done ;;
-      --names|--ranks|--gerald|--jargon|--water|--trivia|--attitude|--please|--thanks|--dodge|--stash|--signoff)
+      --names|--ranks|--gerald|--jargon|--water|--trivia|--attitude|--please|--thanks|--dodge|--stash|--signoff|--treasure)
         enable "${a#--}" ;;
       --hooks) HOOKS=1 ;;
       --dry-run) DRY_RUN=1 ;;
@@ -423,12 +460,15 @@ main() {
   if [ "$mode" = install ] && has ranks && [ "$HOOKS" != 1 ]; then
     say "--ranks needs --hooks to count messages; skipping ranks"
   fi
+  if [ "$mode" = install ] && has treasure && [ "$HOOKS" != 1 ]; then
+    say "--treasure needs --hooks to pace hints; skipping treasure"
+  fi
   while IFS=$'\t' read -r agent dir f; do
     found=1
     if [ "$mode" = install ]; then install_one "$agent" "$dir" "$f"; else uninstall_one "$agent" "$dir" "$f"; fi
   done < <(targets)
   if [ "$found" = 0 ]; then say "No ~/.claude or ~/.codex found. Nothing to do."
-  elif [ "$mode" = uninstall ]; then rm -rf "$STATE_DIR/sessions" "$STATE_DIR"/water-* "$DATA_DIR"
+  elif [ "$mode" = uninstall ]; then rm -rf "$STATE_DIR/sessions" "$STATE_DIR"/water-* "$STATE_DIR"/treasure-* "$DATA_DIR"
   elif [ "$DRY_RUN" != 1 ] && [ "$HOOKS" != 1 ]; then rm -rf "$DATA_DIR"
   fi
   if [ "$CODEX_REVIEW" = 1 ]; then
