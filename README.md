@@ -36,7 +36,7 @@ send any, run `--reset` after.
 | `--thanks` | A bare "thanks" gets only "Roger." / "Copy." / "Wilco." / "The sky provides." (with `--hooks` the hook spots a thanks-only message, so this is reliable) |
 | `--dodge` | Joking questions about the names: "That's your callsign, sir." Serious questions get a plain answer |
 | `--stash` | Note in the file: "check the wine cooler in the kitchen" (stash something there!) |
-| `--treasure` | **Needs `--hooks`.** Gerald drops hints, vaguer to plainer, subtle at first, then clearly a **real object** from hint 2 on: something left for him → something real, somewhere cold → at the rental, kitchen, not the fridge → with the wine → "go to the kitchen and open the wine cooler". Next hint every few hours (by ~14h he's told outright) or every 8 messages, whichever is first; the last one repeats until he finds it. Mentioning the wine cooler, Ghirardelli or chocolate ends the hunt with a celebration |
+| `--treasure` | **Needs `--hooks`.** Gerald drops seven hints, each plainer than the last: something left for him → a real object, somewhere cold → here at the rental → the kitchen, not the fridge or freezer → the place meant for the wine → "go to the kitchen and open the wine cooler" → an impatient "stop what you are doing" at the start of the reply. Next hint every 1–2 hours (told outright by ~8h, the impatient one by ~10h) or every 4 messages, whichever is first; then the impatient one repeats every 3 messages and at the start of each session until he finds it. Mentioning the wine cooler, Ghirardelli or chocolate ends the hunt with a celebration |
 | `--signoff` | After making a commit, the reply ends "Wheels up." / "Clear skies." / "Blue side up." Commit messages are never touched |
 | `--all` | All of the above |
 

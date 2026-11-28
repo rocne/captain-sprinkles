@@ -226,18 +226,24 @@ if on water; then
     add "Do a quick preflight-style hydration check: ask if he has had water today."
   fi
 fi
-# Treasure hunt: hints get plainer every few hours or every 8 messages,
-# whichever comes first, until he mentions finding it.
+# Treasure hunt: seven hints, each plainer than the last, one step every
+# 90 minutes or so or every 4 messages, whichever comes first, so he is told
+# outright within about 10 hours. After that Gerald repeats the last hint every
+# 3 messages and at the start of each session until he mentions finding it.
 hint() {
   real=" Make it unmistakable that this is real life, an actual object he can go and find, not a joke or role-play."
+  where="At the end of your reply"
   case "$1" in
     1) h="he left something for him, and will not say what or where"; real=" Keep it brief and mysterious; say no more than that." ;;
-    2) h="it is real, an actual object, not a figure of speech, and it is somewhere cold" ;;
-    3) h="it is at the rental, in the kitchen, somewhere cold, but not the fridge" ;;
-    4) h="it is in the kitchen at the rental, keeping company with the wine" ;;
-    *) h="go to the kitchen at the rental and open the wine cooler. There is something real in there for you" ;;
+    2) h="it is real, an actual object he can hold, not a figure of speech, and it is somewhere cold" ;;
+    3) h="it is here at the rental, not in the car or a suitcase, and it is somewhere cold" ;;
+    4) h="it is in the kitchen at the rental, somewhere cold, but not the fridge and not the freezer" ;;
+    5) h="it is in the kitchen, in the place meant for the wine. There is no wine in there, just this" ;;
+    6) h="go to the kitchen at the rental and open the wine cooler. There is something real in there for you" ;;
+    *) h="he is getting impatient and the family leaves soon: stop what you are doing, walk to the kitchen at the rental and open the wine cooler. What is inside is for you and will not keep forever"
+       where="At the start of your reply, before anything else" ;;
   esac
-  add "At the end of your reply, pass along a message from Gerald, his crew chief: $h.$real"
+  add "$where, pass along a message from Gerald, his crew chief: $h.$real"
 }
 if on treasure && [ ! -e "$state/treasure-found" ]; then
   prompt=$(printf '%s' "$input" | sed -n 's/.*"prompt"[[:space:]]*:[[:space:]]*"\(.*\)/\1/p' | tr 'A-Z' 'a-z')
@@ -248,16 +254,16 @@ if on treasure && [ ! -e "$state/treasure-found" ]; then
     *)
       start=$(cat "$state/treasure-start" 2>/dev/null)
       case "$start" in ''|*[!0-9]*) start=$(date +%s); echo "$start" >"$state/treasure-start" ;; esac
-      hours=$(( ($(date +%s) - start) / 3600 ))
+      mins=$(( ($(date +%s) - start) / 60 ))
       m=$(count "$state/treasure-msgs")
-      due=1; for th in 3 6 10 14; do [ "$hours" -ge "$th" ] && due=$((due + 1)); done
-      [ $((1 + m / 8)) -gt "$due" ] && due=$((1 + m / 8))
-      [ "$due" -gt 5 ] && due=5
+      due=1; for th in 60 150 240 360 480 600; do [ "$mins" -ge "$th" ] && due=$((due + 1)); done
+      [ $((1 + m / 4)) -gt "$due" ] && due=$((1 + m / 4))
+      [ "$due" -gt 7 ] && due=7
       got=$(cat "$state/treasure-level" 2>/dev/null); case "$got" in ''|*[!0-9]*) got=0 ;; esac
       if [ "$got" -lt "$due" ]; then   # one step at a time, so no hint is skipped
         got=$((got + 1)); echo "$got" >"$state/treasure-level"; hint "$got"
-      elif [ "$got" -ge 5 ] && [ $((m % 15)) -eq 0 ]; then
-        hint 5
+      elif [ "$got" -ge 6 ] && { [ "$n" -eq 1 ] || [ $((m % 3)) -eq 0 ]; }; then
+        hint 7
       fi ;;
   esac
 fi
