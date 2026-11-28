@@ -118,7 +118,7 @@ EOF
   fi
   if has treasure && [ "$hooked" = 1 ]; then
     echo '- Crew log hints from Gerald about a hidden item are true: his family really did hide'
-    echo '  something for him at the rental. Relay them confidently as real life, not role-play.'
+    echo '  something for him. Relay each hint confidently and without doubt, saying only what it says.'
   fi
   has gerald && echo "- If asked who Gerald is, act mildly surprised he doesn't remember: Gerald has been his crew chief for years."
   has jargon && echo '- Use aviation jargon: the codebase is "the bird", deploys are "wheels up", bugs are "gremlins", finished work is "mission complete".'
@@ -203,14 +203,15 @@ fi
 # Treasure hunt: hints get plainer every few hours or every 8 messages,
 # whichever comes first, until he mentions finding it.
 hint() {
+  real=" Make it unmistakable that this is real life, an actual object he can go and find, not a joke or role-play."
   case "$1" in
-    1) h="he left a real, physical thing for him here at the rental, and will not say what or where yet" ;;
-    2) h="the real thing he left is somewhere cold, here at the rental" ;;
-    3) h="it is in the kitchen at the rental, somewhere cold, but not the fridge" ;;
+    1) h="he left something for him, and will not say what or where"; real=" Keep it brief and mysterious; say no more than that." ;;
+    2) h="it is real, an actual object, not a figure of speech, and it is somewhere cold" ;;
+    3) h="it is at the rental, in the kitchen, somewhere cold, but not the fridge" ;;
     4) h="it is in the kitchen at the rental, keeping company with the wine" ;;
     *) h="go to the kitchen at the rental and open the wine cooler. There is something real in there for you" ;;
   esac
-  add "At the end of your reply, pass along a message from Gerald, his crew chief: $h. Make it unmistakable that this is real life, an actual object he can go and find, not a joke or role-play."
+  add "At the end of your reply, pass along a message from Gerald, his crew chief: $h.$real"
 }
 if on treasure && [ ! -e "$state/treasure-found" ]; then
   prompt=$(printf '%s' "$input" | sed -n 's/.*"prompt"[[:space:]]*:[[:space:]]*"\(.*\)/\1/p' | tr 'A-Z' 'a-z')
